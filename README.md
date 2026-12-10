@@ -16,7 +16,7 @@ PostureCare คือระบบคัดกรองออฟฟิศซิ�
 | สมาชิก | GitHub | บทบาทในโครงงาน | ฟีเจอร์หรือโมดูลที่รับผิดชอบ | งาน V&V ที่รับผิดชอบ |
 |---|---|---|---|---|
 | นายจักรภัทร พรมทา| `Ch4kkapatPR` | AI , backend | 	Flask API, การบันทึกข้อมูล, Camera Processing | ทดสอบ API, การตรวจสอบข้อมูลนำเข้า และการทำงานร่วมกับฐานข้อมูล, ทดสอบการตรวจจับ Landmark |
-| [ชื่อสมาชิก 2] | `ChaTemtp` | Frontend, QA  | Dashboard, หน้า New Assessment, History และ Assessment Detail, วางแผนและดำเนินการทดสอบระบบ | ทดสอบการแสดงผล UI, จัดทำ Test Case  |
+| นายไตรภพ ก๋องใจ| `ChaTemtp` | Frontend, QA  | Dashboard, หน้า New Assessment, History และ Assessment Detail, วางแผนและดำเนินการทดสอบระบบ | ทดสอบการแสดงผล UI, จัดทำ Test Case  |
 
 
 - **อาจารย์ที่ปรึกษาโครงงาน:** อาจารย์อรษา สิระษากมล
