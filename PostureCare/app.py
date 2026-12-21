@@ -3,21 +3,18 @@
 # 1. IMPORTS
 # ============================================================
 
-import math
 
-import math
 
-from flask import Flask, render_template, request, jsonify, send_from_directory
-from pathlib import Path
-from datetime import datetime
-
-import sqlite3
-import json
-import uuid
 import base64
+import json
 import re
+import sqlite3
 import threading
+import uuid
+from datetime import datetime
+from pathlib import Path
 
+from flask import Flask, jsonify, render_template, request, send_from_directory
 
 # ============================================================
 # 2. PATH CONFIGURATION
@@ -183,9 +180,10 @@ def analyze_pose(path, view):
 
     # Import computer vision libraries
     try:
+        import math
+
         import cv2
         import mediapipe as mp
-        import math
 
     except ImportError:
         return {
