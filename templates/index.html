@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="th">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PostureCare</title>
+
+    <link rel="stylesheet" href="/static/css/style.css">
+    <!-- UI theme (เพิ่มใหม่) — ลบบรรทัดนี้และ ui.js เพื่อกลับไปใช้หน้าตาเดิม -->
+    <link rel="stylesheet" href="/static/css/theme.css">
+</head>
+
+<body>
+    <div class="layout">
+
+        <!-- Sidebar -->
+        <nav class="top-nav">
+            <div class="nav-brand">
+                <h2>PostureCare</h2>
+                <span>Office Syndrome Screening</span>
+            </div>
+        
+            <div class="nav-links">
+                <button data-page="dashboard">ภาพรวม</button>
+                <button data-page="assessment">แบบประเมินใหม่</button>
+                <button data-page="patients">ผู้รับการประเมิน</button>
+                <button data-page="progress">ความคืบหน้า</button>
+                <button data-page="history">ประวัติ</button>
+            </div>
+        </nav>
+
+        <!-- Main Content -->
+        <main>
+
+            <!-- Header -->
+            <header>
+                <div>
+                    <small>OFFICE SYNDROME SCREENING</small>
+                    <h1 id="title">Dashboard</h1>
+                    <!-- เพิ่มใหม่: ชื่อหน้าภาษาไทย + คำอธิบาย (ui.js เติมให้ตามหน้า) -->
+                    <strong id="page-title-th" class="page-title-th">ภาพรวมการคัดกรอง</strong>
+                    <p id="page-desc" class="page-desc">ติดตามผลการประเมินและความเสี่ยงของผู้รับบริการในที่เดียว</p>
+                </div>
+
+                <span>● Local app</span>
+                <!-- เพิ่มใหม่: ปุ่มบนแบนเนอร์ (แสดงเฉพาะหน้า Dashboard) -->
+                <button class="hero-cta" data-goto="assessment">เริ่มประเมินใหม่</button>
+            </header>
+
+            <!-- Dashboard Page -->
+            <section id="dashboard" class="page">
+
+                <!-- Statistics -->
+                <div class="stats">
+                    <article>
+                        ประเมินทั้งหมด
+                        <strong id="total">0</strong>
+                        <em class="stat-note" id="note-total"></em>
+                    </article>
+
+                    <article>
+                        ผลปกติ
+                        <strong class="green" id="normal">0</strong>
+                        <em class="stat-note" id="note-normal"></em>
+                    </article>
+
+                    <article>
+                        เฝ้าระวัง
+                        <strong class="amber" id="warning">0</strong>
+                        <em class="stat-note" id="note-warning"></em>
+                    </article>
+
+                    <article>
+                        เสี่ยงสูง
+                        <strong class="red" id="danger">0</strong>
+                        <em class="stat-note" id="note-danger"></em>
+                    </article>
+                </div>
+
+
+                <!-- เพิ่มใหม่: กราฟแนวโน้ม + สัดส่วนความเสี่ยง (ui.js วาดจาก /api/assessments) -->
+                <div class="dash-charts">
+                    <div class="panel trend-panel">
+                        <div class="head">
+                            <div>
+                                <h3>แนวโน้มผลการประเมิน</h3>
+                                <p id="trend-sub">จำนวนการประเมินใน 6 เดือนล่าสุด</p>
+                            </div>
+                            <select id="trend-range" aria-label="ช่วงเวลา">
+                                <option value="3">3 เดือน</option>
+                                <option value="6" selected>6 เดือน</option>
+                                <option value="12">12 เดือน</option>
+                            </select>
+                        </div>
+                        <div id="trend-chart" class="trend-chart"></div>
+                        <div class="chart-legend">
+                            <span class="lg-normal">ปกติ</span>
+                            <span class="lg-warning">เฝ้าระวัง</span>
+                            <span class="lg-danger">เสี่ยงสูง</span>
+                        </div>
+                    </div>
+
+                    <div class="panel risk-panel">
+                        <h3>สัดส่วนความเสี่ยง</h3>
+                        <p>ผลประเมินทั้งหมด</p>
+                        <div id="risk-donut" class="risk-donut">
+                            <div><strong id="risk-total">0</strong><span>รายการ</span></div>
+                        </div>
+                        <div class="risk-counts">
+                            <div class="rc-normal"><strong id="risk-normal">0</strong><span>ปกติ</span></div>
+                            <div class="rc-warning"><strong id="risk-warning">0</strong><span>เฝ้าระวัง</span></div>
+                            <div class="rc-danger"><strong id="risk-danger">0</strong><span>เสี่ยงสูง</span></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Recent Assessments -->
+                <div class="panel">
+                    <div class="head">
+                        <div>
+                            <h3>รายการประเมินล่าสุด</h3>
+                            <p>ข้อมูลจาก SQLite</p>
+                        </div>
+
+                        <button class="primary" data-goto="assessment">
+                            เริ่มประเมินใหม่
+                        </button>
+                    </div>
+
+                    <div class="tablewrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>รหัส</th>
+                                    <th>ชื่อ</th>
+                                    <th>วันที่</th>
+                                    <th>ผลรวม</th>
+                                </tr>
+                            </thead>
+
+                            <tbody id="recent"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <section id="patients" class="page hidden">
+                <div class="panel">
+                    <div class="head">
+                        <div>
+                            <h3>ผู้เข้ารับการประเมิน</h3>
+                            <p>จัดการข้อมูลและติดตามจำนวนครั้งที่ประเมิน</p>
+                        </div>
+            
+                        <button class="primary" id="refresh-patients">
+                            Refresh
+                        </button>
+                    </div>
+            
+                    <div class="tablewrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Patient Code</th>
+                                    <th>ชื่อ</th>
+                                    <th>อายุ</th>
+                                    <th>อาชีพ</th>
+                                    <th>จำนวนครั้ง</th>
+                                    <th>ประเมินล่าสุด</th>
+                                    <th>Progress</th>
+                                </tr>
+                            </thead>
+                            <tbody id="patient-rows"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+            
+            <section id="progress" class="page hidden">
+                <div class="panel">
+                    <h3>Progress Tracking</h3>
+                    <p>ติดตามคะแนนการประเมินย้อนหลังของแต่ละบุคคล</p>
+                    <div class="form-group">
+                        <label for="progress-search">ค้นหาผู้ป่วย</label>
+                        <input type="text" id="progress-search" placeholder="ค้นหาด้วยชื่อ หรือ Patient Code...">
+                    </div>
+                    
+                    <label>
+                        เลือกผู้เข้ารับการประเมิน
+                        <select id="progress-patient">
+                            <option value="">-- เลือกผู้เข้ารับการประเมิน --</option>
+                        </select>
+                    </label>
+                </div>
+            
+                <div class="stats">
+                    <article>
+                        จำนวนครั้งที่ประเมิน
+                        <strong id="progress-count">0</strong>
+                    </article>
+            
+                    <article>
+                        คะแนนล่าสุด
+                        <strong id="progress-latest">-</strong>
+                    </article>
+            
+                    <article>
+                        คะแนนครั้งแรก
+                        <strong id="progress-first">-</strong>
+                    </article>
+            
+                    <article>
+                        การเปลี่ยนแปลง
+                        <strong id="progress-change">-</strong>
+                    </article>
+                </div>
+            
+                <div class="panel">
+                    <h3>Assessment Score History</h3>
+                    <canvas id="progress-chart"></canvas>
+                </div>
+            
+                <div class="panel">
+                    <h3>ประวัติการประเมิน</h3>
+                    <div class="tablewrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>วันที่</th>
+                                    <th>Assessment Code</th>
+                                    <th>คะแนน</th>
+                                    <th>ผลประเมิน</th>
+                                </tr>
+                            </thead>
+                            <tbody id="progress-rows"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+            
+            <!-- New Assessment Page -->
+            <section id="assessment" class="page hidden">
+
+                <!-- Assessment Steps -->
+                <div class="steps">
+                    <b>1 ข้อมูลและอาการ</b>
+                    <b>2 กล้อง</b>
+                    <b>3 สรุปผล</b>
+                </div>
+
+                <!-- Step 1: Personal Information & Symptoms -->
+                <div id="step1" class="panel">
+                    <h3>ข้อมูลผู้เข้ารับการประเมิน</h3>
+                    <div class="patient-selector">
+                        <h3>เลือกผู้เข้ารับการประเมิน</h3>
+                    
+                        <label>
+                            เลือกผู้เข้ารับการประเมินเดิม
+                            <select id="patient-select">
+                                <option value="">-- สร้างผู้เข้ารับการประเมินใหม่ --</option>
+                            </select>
+                        </label>
+                    
+                        <p id="patient-hint">
+                            เลือกบุคคลเดิมเพื่อบันทึกประวัติต่อเนื่อง
+                            หรือกรอกข้อมูลด้านล่างเพื่อสร้างบุคคลใหม่
+                        </p>
+                    </div>
+                    <div class="grid">
+
+                        <!-- Personal Information -->
+                        <label>
+                            ชื่อ-นามสกุล *
+                            <input id="name" required>
+                        </label>
+
+                        <label>
+                            อายุ
+                            <input id="age" type="number">
+                        </label>
+
+                        <label>
+                            อาชีพ
+                            <input id="job">
+                        </label>
+
+                        <label>
+                            ชั่วโมงนั่งทำงาน/วัน
+                            <input id="hours" type="number" step="0.5">
+                        </label>
+
+                        <!-- Symptom Areas -->
+                        <fieldset class="symptom-group">
+                            <legend>บริเวณที่มีอาการ (เลือกได้หลายจุด)</legend>
+
+                            <div class="check-grid">
+                                <label class="check">
+                                    <input type="checkbox" name="symptom_area" value="คอ">
+                                    คอ
+                                </label>
+
+                                <label class="check">
+                                    <input type="checkbox" name="symptom_area" value="บ่า">
+                                    บ่า
+                                </label>
+
+                                <label class="check">
+                                    <input type="checkbox" name="symptom_area" value="ไหล่ซ้าย">
+                                    ไหล่ซ้าย
+                                </label>
+
+                                <label class="check">
+                                    <input type="checkbox" name="symptom_area" value="ไหล่ขวา">
+                                    ไหล่ขวา
+                                </label>
+
+                                <label class="check">
+                                    <input type="checkbox" name="symptom_area" value="หลังส่วนบน">
+                                    หลังส่วนบน
+                                </label>
+
+                                <label class="check">
+                                    <input type="checkbox" name="symptom_area" value="แขน">
+                                    แขน
+                                </label>
+
+                                <label class="check">
+                                    <input type="checkbox" name="symptom_area" value="ข้อศอก">
+                                    ข้อศอก
+                                </label>
+
+                                <label class="check">
+                                    <input type="checkbox" name="symptom_area" value="ข้อมือและมือ">
+                                    ข้อมือและมือ
+                                </label>
+                            </div>
+                        </fieldset>
+
+                        <!-- Symptom Types -->
+                        <fieldset class="symptom-group">
+                            <legend>ลักษณะอาการ (เลือกได้หลายข้อ)</legend>
+
+                            <div class="check-grid">
+                                <label class="check">
+                                    <input type="checkbox" name="symptom_type" value="ปวด">
+                                    ปวด
+                                </label>
+
+                                <label class="check">
+                                    <input type="checkbox" name="symptom_type" value="ตึงหรือเกร็ง">
+                                    ตึงหรือเกร็ง
+                                </label>
+
+                                <label class="check">
+                                    <input type="checkbox" name="symptom_type" value="เมื่อยล้า">
+                                    เมื่อยล้า
+                                </label>
+
+                                <label class="check">
+                                    <input type="checkbox" name="symptom_type" value="ชา/เสียวซ่า">
+                                    ชา/เสียวซ่า
+                                </label>
+
+                                <label class="check">
+                                    <input type="checkbox" name="symptom_type" value="อ่อนแรง">
+                                    อ่อนแรง
+                                </label>
+                            </div>
+                        </fieldset>
+
+                        <!-- Pain Level -->
+                        <label>
+                            ระดับความเจ็บปวด (0–10)
+                            <input id="pain" type="number" min="0" max="10" step="1" value="0" required>
+                            <small>0 = ไม่มีอาการเจ็บปวด · 10 = เจ็บปวดรุนแรงที่สุด</small>
+                        </label>
+
+                        <!-- Symptom Frequency -->
+                        <label>
+                            ความถี่
+                            <select id="freq">
+                                <option>ไม่มี</option>
+                                <option>นานๆ ครั้ง</option>
+                                <option>บ่อย</option>
+                                <option>เป็นประจำ</option>
+                            </select>
+                        </label>
+
+                    </div>
+
+                    <div class="actions">
+                        <button class="primary" id="next1">
+                            ถัดไป
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Step 2: Camera Assessment -->
+                <div id="step2" class="panel hidden">
+                    <h3>ถ่ายภาพ Front View และ Side View</h3>
+
+                    <p>
+                        เปิดกล้องทีละมุม จัดเฟรมให้เห็นศีรษะ ไหล่ และลำตัวส่วนบน
+                    </p>
+
+                    <div class="cameras">
+
+                        <!-- Front View -->
+                        <div>
+                            <h4>Front View · มุมด้านหน้า</h4>
+
+                            <div class="camera-view">
+                                <video id="front-video" autoplay playsinline muted></video>
+                            
+                                <canvas id="front-canvas"></canvas>
+                            </div>
+
+                            <button data-start="front">
+                                เปิดกล้อง
+                            </button>
+
+                            <button class="primary" data-capture="front">
+                                ถ่ายภาพ + วิเคราะห์
+                            </button>
+
+                            <pre id="front-result">ยังไม่มีภาพ</pre>
+                        </div>
+
+                        <!-- Side View -->
+                        <div>
+                            <h4>Side View · มุมด้านข้าง</h4>
+
+                            <div class="camera-view">
+                                <video id="side-video" autoplay playsinline muted></video>
+                            
+                                <canvas id="side-canvas"></canvas>
+                            </div>
+                            
+                            <button data-start="side">
+                                เปิดกล้อง
+                            </button>
+
+                            <button class="primary" data-capture="side">
+                                ถ่ายภาพ + วิเคราะห์
+                            </button>
+
+                            <pre id="side-result">ยังไม่มีภาพ</pre>
+                        </div>
+
+                    </div>
+
+                    <p class="notice">
+                        ใช้กล้องตัวเดียวถ่ายทีละมุมได้
+                        ภาพจะถูกเก็บในโฟลเดอร์ uploads
+                    </p>
+
+                    <div class="actions">
+                        <button id="back1">ย้อนกลับ</button>
+
+                        <button class="primary" id="next2">
+                            ถัดไป
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Step 3: Assessment Summary -->
+                <div id="step3" class="panel hidden">
+                    <h3>สรุปผลการคัดกรอง</h3>
+
+                    <p>
+                        ใน MVP นี้ผู้ประเมินเป็นผู้เลือกสถานะ
+                        ยังไม่มีเกณฑ์ทางคลินิกอัตโนมัติ
+                    </p>
+
+                    <!-- Assessment Status -->
+                    <div class="status-grid">
+                    
+                        <div class="status-card">
+                            <label for="fs">ผล Front View</label>
+                    
+                            <select id="fs" class="status-select">
+                                <option value="Normal">Normal</option>
+                                <option value="Warning">Warning</option>
+                                <option value="Danger">Danger</option>
+                            </select>
+                        </div>
+                    
+                        <div class="status-card">
+                            <label for="ss">ผล Side View</label>
+                    
+                            <select id="ss" class="status-select">
+                                <option value="Normal">Normal</option>
+                                <option value="Warning">Warning</option>
+                                <option value="Danger">Danger</option>
+                            </select>
+                        </div>
+                    
+                    </div>
+                    
+                    <!-- Overall Status -->
+                    <div class="overall-section">
+                        <h4>Overall Assessment Result</h4>
+                    
+                        <div id="overall" class="overall">
+                            Normal
+                        </div>
+                    </div>
+
+                    <!-- Combined Risk Score -->
+                    <div class="combined-score-section">
+                    
+                        <h4>Combined Risk Score</h4>
+                    
+                        <div id="combined-score" class="combined-score">
+                            <span id="combined-score-value">--</span>
+                            <small>/ 100</small>
+                        </div>
+                    
+                        <div id="combined-status" class="combined-status">
+                            Incomplete
+                        </div>
+                    
+                        <div class="score-breakdown">
+                    
+                            <div class="score-item">
+                                <span>Questionnaire (60%)</span>
+                                <strong id="questionnaire-score">--</strong>
+                            </div>
+                    
+                            <div class="score-item">
+                                <span>Front View (20%)</span>
+                                <strong id="front-score">--</strong>
+                            </div>
+                    
+                            <div class="score-item">
+                                <span>Side View (20%)</span>
+                                <strong id="side-score">--</strong>
+                            </div>
+                    
+                        </div>
+                    
+                        <p class="notice">
+                            คะแนนนี้เป็นผลการประเมินเบื้องต้นจากข้อมูลแบบสอบถาม
+                            และการวิเคราะห์ภาพ ไม่ใช่การวินิจฉัยทางการแพทย์
+                        </p>
+                    
+                    </div>
+
+
+                    <!-- Assessment Metrics -->
+                    <div id="metrics" class="metrics-container">
+                        <div class="metric-card">
+                            <h4>Front View</h4>
+                            <p>ยังไม่มีข้อมูลการประเมิน</p>
+                        </div>
+                    
+                        <div class="metric-card">
+                            <h4>Side View</h4>
+                            <p>ยังไม่มีข้อมูลการประเมิน</p>
+                        </div>
+                    </div>
+
+                    <!-- Recommendations -->
+                    <section class="recommend-box">
+                        <h3>คำแนะนำหลังการตรวจ</h3>
+
+                        <p>
+                            คำแนะนำเบื้องต้นจากบริเวณอาการ
+                            ลักษณะอาการ และผลการประเมิน
+                        </p>
+
+                        <ul id="recommendations">
+                            <li>
+                                กรอกข้อมูลและประเมินให้ครบเพื่อแสดงคำแนะนำ
+                            </li>
+                        </ul>
+
+                        <p class="notice">
+                            คำแนะนำนี้เป็นข้อมูลทั่วไป
+                            ไม่ใช่การวินิจฉัยหรือแผนการรักษา
+                            หากมีอาการชา/อ่อนแรง ปวดรุนแรง
+                            หรืออาการแย่ลง ควรปรึกษาบุคลากรทางการแพทย์
+                        </p>
+                    </section>
+
+                    <!-- Step Actions -->
+                    <div class="actions">
+                        <button id="back2">ย้อนกลับ</button>
+
+                        <button class="primary" id="save">
+                            บันทึกลงฐานข้อมูล
+                        </button>
+                    </div>
+                </div>
+
+            </section>
+
+            <!-- History Page -->
+            <section id="history" class="page hidden">
+                <div class="panel">
+
+                    <div class="head">
+                        <div>
+                            <h3>ประวัติการประเมิน</h3>
+                            <p>ค้นหาจากชื่อหรือรหัส</p>
+                        </div>
+
+                        <input id="search" placeholder="ค้นหา...">
+                    </div>
+
+                    <div class="tablewrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>รหัส</th>
+                                    <th>ชื่อ</th>
+                                    <th>วันที่</th>
+                                    <th>ผลรวม</th>
+                                </tr>
+                            </thead>
+
+                            <tbody id="historyrows"></tbody>
+                        </table>
+                    </div>
+
+                </div>
+            </section>
+
+<!-- Assessment Detail Page -->
+<section id="detail" class="page hidden">
+
+    <!-- Detail Header -->
+    <div class="panel">
+        <div class="head">
+            <div>
+                <h3>รายละเอียดการประเมิน</h3>
+                <p id="detail-code">Assessment Code</p>
+            </div>
+
+            <button id="back-history">
+                กลับไปหน้า History
+            </button>
+        </div>
+
+        <div class="detail-summary">
+            <h2 id="detail-name">-</h2>
+            <p id="detail-date">-</p>
+            <div id="detail-status" class="overall">
+                -
+            </div>
+        </div>
+    </div>
+
+    <!-- Score Summary -->
+    <div class="panel">
+        <h3>ผลคะแนนการประเมิน</h3>
+
+        <div class="stats">
+            <article>
+                Combined Score
+                <strong id="detail-combined">--</strong>
+                <small>/ 100</small>
+            </article>
+
+            <article>
+                Questionnaire
+                <strong id="detail-questionnaire">--</strong>
+                <small>/ 60</small>
+            </article>
+
+            <article>
+                Front View
+                <strong id="detail-front-score">--</strong>
+                <small>/ 20</small>
+            </article>
+
+            <article>
+                Side View
+                <strong id="detail-side-score">--</strong>
+                <small>/ 20</small>
+            </article>
+        </div>
+    </div>
+
+    <!-- Personal Information -->
+    <div class="panel">
+        <h3>ข้อมูลผู้เข้ารับการประเมิน</h3>
+
+        <div class="grid">
+            <label>
+                ชื่อ
+                <strong id="detail-patient-name">-</strong>
+            </label>
+
+            <label>
+                อายุ
+                <strong id="detail-age">-</strong>
+            </label>
+
+            <label>
+                อาชีพ
+                <strong id="detail-occupation">-</strong>
+            </label>
+
+            <label>
+                ชั่วโมงนั่งทำงาน/วัน
+                <strong id="detail-hours">-</strong>
+            </label>
+
+            <label>
+                ระดับความเจ็บปวด
+                <strong id="detail-pain">-</strong>
+            </label>
+
+            <label>
+                ความถี่ของอาการ
+                <strong id="detail-frequency">-</strong>
+            </label>
+
+            <label>
+                บริเวณที่มีอาการ
+                <strong id="detail-areas">-</strong>
+            </label>
+
+            <label>
+                ลักษณะอาการ
+                <strong id="detail-types">-</strong>
+            </label>
+        </div>
+    </div>
+
+    <!-- Image Assessment -->
+    <div class="panel">
+        <h3>ภาพจากการประเมิน</h3>
+
+        <div class="cameras detail-images">
+
+            <div>
+                <h4>Front View · มุมด้านหน้า</h4>
+
+                <img id="detail-front-image" class="detail-image hidden" alt="Front View Assessment">
+
+                <p id="detail-front-no-image">
+                    ไม่มีภาพ Front View
+                </p>
+            </div>
+
+            <div>
+                <h4>Side View · มุมด้านข้าง</h4>
+
+                <img id="detail-side-image" class="detail-image hidden" alt="Side View Assessment">
+
+                <p id="detail-side-no-image">
+                    ไม่มีภาพ Side View
+                </p>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Analysis Metrics -->
+    <div class="panel">
+        <h3>ค่าที่ตรวจวัดได้</h3>
+
+        <div id="detail-metrics" class="metrics-container">
+            <p>ไม่มีข้อมูล</p>
+        </div>
+    </div>
+
+    <!-- Recommendations -->
+    <div class="panel">
+        <h3>คำแนะนำหลังการประเมิน</h3>
+
+        <ul id="detail-recommendations">
+            <li>ไม่มีข้อมูลคำแนะนำ</li>
+        </ul>
+    </div>
+
+</section>
+
+            <!-- Footer -->
+            <footer>
+                ต้นแบบเพื่อการศึกษา ไม่ใช่เครื่องมือวินิจฉัยทางการแพทย์
+            </footer>
+
+        </main>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast hidden"></div>
+
+    <!-- JavaScript -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="/static/js/app.js"></script>
+    <!-- UI enhancements (เพิ่มใหม่) -->
+    <script src="/static/js/ui.js"></script>
+</body>
+
+</html>
