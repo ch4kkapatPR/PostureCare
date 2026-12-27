@@ -75,6 +75,22 @@ python app.py
 
 - **branch หลัก:** `main`
 - **วิธีรวมโค้ด:** 
-- **CI ที่รันทุก Pull Request:** ยังไม่มี
+- **CI ที่รันทุก Pull Request:** GitHub Actions ใช้ Ruff ตรวจสอบโค้ด Python อัตโนมัติ
 - **แจ้งข้อบกพร่อง:** เปิด Issue ใน GitHub Repository พร้อมติดป้าย `type:defect` และเลือกป้ายความรุนแรงหนึ่งป้าย ได้แก่ `severity:critical`, `severity:major` หรือ `severity:minor`
 - **รุ่นของเอกสาร:** ใช้ Git Tag เพื่อระบุรุ่นเอกสาร เช่น `srs-v1.0`, `srs-v1.1` และ `vv-strategy-v1.0`
+
+## Code Quality and Pull Request Review
+
+### Static Code Analysis
+- This project uses Ruff for Python code linting.
+- Ruff configuration is maintained in `pyproject.toml`.
+- Run `ruff check .` locally before submitting a pull request.
+- GitHub Actions automatically runs Ruff on every pull request.
+
+### Pull Request Review Policy
+- All changes to the `main` branch must be submitted through a Pull Request.
+- At least one reviewer from another team must review the Pull Request.
+- The reviewer must inspect the changes and provide feedback or approval.
+- The author must address review feedback before merging.
+- Reviewers are responsible for reviewing and commenting only; they must not push code changes on behalf of the author.
+- Pull Requests should only be merged after the lint check passes and the required review is approved.

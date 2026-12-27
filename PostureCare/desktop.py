@@ -6,11 +6,8 @@
 import threading
 
 import webview
-
-from werkzeug.serving import make_server
-
 from app import app, init_db
-
+from werkzeug.serving import make_server
 
 # ============================================================
 # 2. SERVER CONFIGURATION
