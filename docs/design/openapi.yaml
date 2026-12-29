@@ -1,0 +1,467 @@
+# สเปก API ของระบบ PostureCare · ทีม T16 · รายวิชา ENGSE601 ภาค 2/2569
+# สเปกฉบับเต็มของหัวข้อ 6.2 ในเอกสารออกแบบ (SDD-T16) ฉบับ 1.0 เขียนตามโค้ด PostureCare/app.py
+#
+# x-requirements  ความต้องการใน SRS ฉบับ 1.1 ที่ operation นี้รองรับ
+# x-roles         บทบาทที่ออกแบบให้เรียกได้ โค้ดปัจจุบันยังไม่มีการลงชื่อเข้าใช้และยังไม่ตรวจบทบาท (DR-03, NFR-07)
+openapi: 3.1.0
+info:
+  title: PostureCare API
+  version: "1.0"
+  summary: API ของระบบคัดกรองออฟฟิศซินโดรมด้วย Human Pose Estimation
+  description: |
+    อ้างอิง SRS-T16 ฉบับ 1.1 และเอกสารออกแบบฉบับ 1.0 (29 ธ.ค. 2569)
+
+    - ระบบทำงานในเครื่องเดียว Backend รับการเชื่อมต่อเฉพาะ 127.0.0.1
+    - เวลาทุกค่าเป็น ISO 8601 ตามเวลาของเครื่อง ไม่มีเขตเวลา เช่น `2026-12-29T09:30:00`
+    - ข้อผิดพลาดที่ API ตรวจพบตอบเป็น JSON รูปแบบ `Error`
+    - คำขอที่ JSON ผิดรูปแบบ หรือใหญ่เกิน 12 MB อาจได้หน้า error ของ Flask แทน JSON
+
+    ส่วนที่ยังไม่ตรงกับ SRS 1.1
+    - ยังไม่มีการลงชื่อเข้าใช้และการตรวจสิทธิ์ (DR-03, NFR-07)
+    - POST /api/analyze เก็บไฟล์ภาพ ซึ่งขัดกับ DR-02
+    - คะแนนรวมใช้แบบสอบถามร่วมกับภาพ ไม่ใช่ CVA อย่างเดียวตาม FR-02.03
+    - ยังไม่มี API นัดหมาย (FR-07.01 ถึง FR-07.04)
+servers:
+  - url: http://127.0.0.1:5000
+    description: เครื่องที่ติดตั้งโปรแกรม
+tags:
+  - name: pose
+    description: ตรวจจับจุดสำคัญและวิเคราะห์ท่าทาง (F-01, F-02)
+  - name: patient
+    description: ข้อมูลผู้รับการประเมินและประวัติรายบุคคล (F-05, F-06, F-08)
+  - name: assessment
+    description: บันทึกและเรียกดูผลการประเมิน (F-03, F-04, F-05)
+  - name: image
+    description: เรียกดูภาพที่ใช้วิเคราะห์
+security: []
+
+paths:
+  /api/landmarks:
+    post:
+      tags: [pose]
+      operationId: detectLandmarks
+      summary: ตรวจจับจุดสำคัญจากเฟรมกล้องแบบต่อเนื่อง
+      description: รับเฉพาะ JPEG ขนาดไม่เกิน 2 MB ไม่บันทึกภาพ และส่งกลับจุดของ MediaPipe Pose ครบ 33 จุด
+      x-requirements: [FR-01.02, FR-01.03, FR-01.04, NFR-01, SI-02]
+      x-roles: [ผู้ตรวจ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ImageRequest" }
+            example: { view: side, image: "data:image/jpeg;base64,/9j/4AAQ..." }
+      responses:
+        "200":
+          description: ประมวลผลสำเร็จ ถ้าไม่พบร่างกาย `detected` เป็น false และ `landmarks` ว่าง
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LandmarksResult" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "500": { $ref: "#/components/responses/ServerError" }
+
+  /api/analyze:
+    post:
+      tags: [pose]
+      operationId: analyzeImage
+      summary: วิเคราะห์ภาพนิ่งด้านหน้าหรือด้านข้าง
+      description: |
+        รับ PNG หรือ JPEG ขนาดไม่เกิน 8 MB บันทึกไฟล์ภาพ แล้วคำนวณมุมตาม `view`
+        มุมด้านข้างเป็นค่าประมาณจากหูและไหล่ ไม่ใช่ CVA ทางคลินิก
+      x-requirements: [FR-01.02, FR-01.04, FR-02.01, FR-02.02, NFR-02, NFR-03, SI-02]
+      x-roles: [ผู้ตรวจ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ImageRequest" }
+            example: { view: front, image: "data:image/png;base64,iVBORw0K..." }
+      responses:
+        "200":
+          description: |
+            ประมวลผลคำขอแล้ว ต้องตรวจ `available` และ `detected` ก่อนใช้ค่าใน `metrics`
+            กรณีไม่พบจุดสำคัญจะตอบ 200 พร้อม `detected` เป็น false
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AnalysisResult" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+
+  /api/patients:
+    get:
+      tags: [patient]
+      operationId: listPatients
+      summary: รายชื่อผู้รับการประเมิน เรียงจากรายการล่าสุด
+      x-requirements: [FR-05.01, DR-01, DR-03, SI-03]
+      x-roles: [ผู้ตรวจ]
+      responses:
+        "200":
+          description: รายชื่อพร้อมจำนวนครั้งที่ประเมิน
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/PatientSummary" }
+    post:
+      tags: [patient]
+      operationId: createPatient
+      summary: เพิ่มผู้รับการประเมิน
+      x-requirements: [FR-08.01, DR-01, SI-03]
+      x-roles: [ผู้ตรวจ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PatientCreate" }
+            example: { patient_name: สมมติ ทดสอบ, age: 35, occupation: พนักงานสำนักงาน }
+      responses:
+        "201":
+          description: เพิ่มสำเร็จ
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PatientCreated" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+
+  /api/patients/{patient_code}:
+    get:
+      tags: [patient]
+      operationId: getPatient
+      summary: ข้อมูลและประวัติคะแนนของผู้รับการประเมิน เรียงจากเก่าไปใหม่
+      description: ใช้แสดงประวัติและกราฟ Progress ผลลัพธ์ยังไม่มี Pain Score จึงยังไม่ครอบคลุม FR-06.03
+      x-requirements: [FR-05.01, FR-05.02, FR-05.03, FR-06.01, FR-06.02, FR-06.04, DR-03, SI-03]
+      x-roles: [ผู้ตรวจ]
+      parameters:
+        - name: patient_code
+          in: path
+          required: true
+          schema: { type: string }
+          example: PT-1A2B3C4D
+      responses:
+        "200":
+          description: ข้อมูลผู้รับการประเมินและรายการประเมิน
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PatientHistory" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/assessments:
+    get:
+      tags: [assessment]
+      operationId: listAssessments
+      summary: รายการผลการประเมินทั้งหมด เรียงจากรายการล่าสุด
+      x-requirements: [FR-05.01, FR-05.02, FR-05.03, DR-03, SI-03]
+      x-roles: [ผู้ตรวจ]
+      responses:
+        "200":
+          description: รายการผลการประเมิน
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/AssessmentSummary" }
+    post:
+      tags: [assessment]
+      operationId: createAssessment
+      summary: ตรวจคะแนน จัดระดับผล และบันทึกการประเมิน
+      description: |
+        `combined_score` ต้องเท่ากับ round(questionnaire_score × 0.60 + front_score + side_score)
+        ระดับผลรวม: 0–29 Normal · 30–59 Warning · 60–100 Danger
+        `pain_level` ยังไม่ถูกตรวจช่วงที่ API ต้องเพิ่มการตรวจ 0–10 ตาม FR-08.04
+      x-requirements:
+        [FR-02.03, FR-03.01, FR-03.02, FR-04.01, FR-04.02, FR-04.03, FR-04.04, FR-04.05, FR-04.06,
+         FR-08.02, FR-08.03, FR-08.04, NFR-06, SI-03]
+      x-roles: [ผู้ตรวจ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssessmentCreate" }
+            example:
+              patient_id: 1
+              patient_name: สมมติ ทดสอบ
+              age: "35"
+              occupation: พนักงานสำนักงาน
+              sitting_hours: "7"
+              symptom_areas: [คอ]
+              symptom_types: [ปวด]
+              pain_level: "4"
+              symptom_frequency: บ่อย
+              recommendations: [พักเปลี่ยนท่าทางเป็นระยะ]
+              questionnaire_score: 43
+              front_score: 0
+              side_score: 10
+              combined_score: 36
+              front_status: Normal
+              side_status: Warning
+              front_image: null
+              side_image: null
+              front_metrics: { shoulder_line_angle_deg: 2.1 }
+              side_metrics: { ear_shoulder_alignment_proxy_deg: 24.5 }
+      responses:
+        "201":
+          description: บันทึกสำเร็จ
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssessmentCreated" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/assessments/{code}:
+    get:
+      tags: [assessment]
+      operationId: getAssessment
+      summary: รายละเอียดผลการประเมิน
+      x-requirements: [FR-02.05, FR-03.01, FR-03.02, FR-03.03, FR-03.05, FR-05.04, FR-08.05, DR-03, SI-03]
+      x-roles: [ผู้ตรวจ]
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema: { type: string }
+          example: PC-20261229-093000-1A2B
+      responses:
+        "200":
+          description: รายละเอียดทั้งหมดของการประเมิน
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssessmentDetail" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /uploads/{name}:
+    get:
+      tags: [image]
+      operationId: getUploadedImage
+      summary: เรียกดูภาพที่ใช้วิเคราะห์
+      description: มีในโค้ดปัจจุบัน แต่การเก็บภาพขัดกับ DR-02 ต้องแก้โค้ดหรือขอเปลี่ยน SRS
+      x-requirements: [FR-03.03, DR-02, DR-03]
+      x-roles: [ผู้ตรวจ]
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema: { type: string }
+          example: front_0123456789abcdef0123456789abcdef.jpg
+      responses:
+        "200":
+          description: ไฟล์ภาพ
+          content:
+            image/jpeg: {}
+            image/png: {}
+        "404":
+          description: ไม่พบไฟล์ (หน้า error ของ Flask)
+          content:
+            text/html:
+              schema: { type: string }
+
+components:
+  responses:
+    BadRequest:
+      description: ข้อมูลไม่ครบหรือไม่ถูกต้อง
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example: { error: คะแนนอยู่นอกช่วงที่กำหนด }
+    NotFound:
+      description: ไม่พบข้อมูล
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example: { error: ไม่พบข้อมูลการประเมิน }
+    ServerError:
+      description: ประมวลผลภาพไม่สำเร็จ
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example: { error: กรุณาติดตั้ง OpenCV และ MediaPipe }
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string, description: ข้อความแจ้งผู้ใช้ }
+    View:
+      type: string
+      enum: [front, side]
+    Status:
+      type: string
+      enum: [Normal, Warning, Danger]
+    ImageRequest:
+      type: object
+      required: [view, image]
+      properties:
+        view: { $ref: "#/components/schemas/View" }
+        image: { type: string, description: ภาพแบบ data URL เข้ารหัส Base64 }
+    Landmark:
+      type: object
+      required: [id, x, y, z, visibility]
+      properties:
+        id: { type: integer, minimum: 0, maximum: 32 }
+        x: { type: number, description: สัดส่วนต่อความกว้างภาพ }
+        y: { type: number, description: สัดส่วนต่อความสูงภาพ }
+        z: { type: number }
+        visibility: { type: number, minimum: 0, maximum: 1 }
+    NamedLandmark:
+      type: object
+      required: [name, x, y, visibility]
+      properties:
+        name:
+          type: string
+          enum: [left_ear, right_ear, left_shoulder, right_shoulder, left_hip, right_hip]
+        x: { type: number }
+        y: { type: number }
+        visibility: { type: number, minimum: 0, maximum: 1 }
+    LandmarksResult:
+      type: object
+      required: [detected, landmarks]
+      properties:
+        detected: { type: boolean }
+        width: { type: integer, description: มีเฉพาะเมื่อ detected เป็น true }
+        height: { type: integer, description: มีเฉพาะเมื่อ detected เป็น true }
+        landmarks:
+          type: array
+          items: { $ref: "#/components/schemas/Landmark" }
+    Metrics:
+      type: object
+      description: ด้านหน้ามี shoulder_line_angle_deg ส่วนด้านข้างมีค่าที่เหลือ เป็น object ว่างเมื่อวิเคราะห์ไม่ได้
+      properties:
+        shoulder_line_angle_deg: { type: number }
+        ear_shoulder_alignment_proxy_deg: { type: number }
+        ear_shoulder_signed_angle_deg: { type: number }
+        selected_side: { type: string, enum: [left, right] }
+        selected_ear_visibility: { type: number }
+        selected_shoulder_visibility: { type: number }
+        description: { type: string }
+    AnalysisResult:
+      type: object
+      required: [available, detected, message, landmarks, metrics, image]
+      properties:
+        available: { type: boolean, description: false เมื่อไม่มีไลบรารีหรืออ่านภาพไม่ได้ }
+        detected: { type: boolean }
+        message: { type: string }
+        landmarks:
+          type: array
+          items: { $ref: "#/components/schemas/NamedLandmark" }
+        metrics: { $ref: "#/components/schemas/Metrics" }
+        image: { type: string, description: ชื่อไฟล์ภาพที่บันทึก }
+    PatientCreate:
+      type: object
+      required: [patient_name]
+      properties:
+        patient_name: { type: string, minLength: 1 }
+        age: { type: [integer, string, "null"], description: ยังไม่ถูกตรวจช่วงที่ API }
+        occupation: { type: [string, "null"] }
+    PatientCreated:
+      type: object
+      required: [ok, patient_id, patient_code]
+      properties:
+        ok: { type: boolean, const: true }
+        patient_id: { type: integer }
+        patient_code: { type: string }
+    Patient:
+      type: object
+      required: [id, patient_code, patient_name, age, occupation, created_at]
+      properties:
+        id: { type: integer }
+        patient_code: { type: string }
+        patient_name: { type: string }
+        age: { type: [integer, "null"] }
+        occupation: { type: [string, "null"] }
+        created_at: { type: string }
+    PatientSummary:
+      allOf:
+        - $ref: "#/components/schemas/Patient"
+        - type: object
+          required: [assessment_count, latest_assessment]
+          properties:
+            assessment_count: { type: integer, minimum: 0 }
+            latest_assessment: { type: [string, "null"] }
+    PatientHistory:
+      type: object
+      required: [patient, assessments]
+      properties:
+        patient: { $ref: "#/components/schemas/Patient" }
+        assessments:
+          type: array
+          items: { $ref: "#/components/schemas/ScoreHistory" }
+    ScoreHistory:
+      type: object
+      properties:
+        code: { type: string }
+        created_at: { type: string }
+        questionnaire_score: { type: [integer, "null"] }
+        front_score: { type: [integer, "null"] }
+        side_score: { type: [integer, "null"] }
+        combined_score: { type: [integer, "null"] }
+        overall_status: { type: string }
+    AssessmentSummary:
+      type: object
+      properties:
+        code: { type: string }
+        patient_id: { type: integer }
+        patient_code: { type: [string, "null"] }
+        patient_name: { type: string }
+        overall_status: { type: string }
+        combined_score: { type: [integer, "null"] }
+        created_at: { type: string }
+    AssessmentCreate:
+      type: object
+      required:
+        [patient_id, patient_name, front_status, side_status, questionnaire_score, front_score, side_score, combined_score]
+      properties:
+        patient_id: { type: integer }
+        patient_name: { type: string, minLength: 1 }
+        age: { type: [integer, string, "null"] }
+        occupation: { type: [string, "null"] }
+        sitting_hours: { type: [number, string, "null"] }
+        symptom_areas: { type: array, items: { type: string } }
+        symptom_types: { type: array, items: { type: string } }
+        pain_level: { type: [string, integer, "null"], description: ค่าที่ออกแบบไว้คือ 0–10 }
+        symptom_frequency: { type: [string, "null"] }
+        recommendations: { type: array, items: { type: string } }
+        questionnaire_score: { type: integer, minimum: 0, maximum: 100 }
+        front_score: { type: integer, enum: [0, 10, 20] }
+        side_score: { type: integer, enum: [0, 10, 20] }
+        combined_score: { type: integer, minimum: 0, maximum: 100 }
+        front_status: { $ref: "#/components/schemas/Status" }
+        side_status: { $ref: "#/components/schemas/Status" }
+        front_image: { type: [string, "null"] }
+        side_image: { type: [string, "null"] }
+        front_metrics: { $ref: "#/components/schemas/Metrics" }
+        side_metrics: { $ref: "#/components/schemas/Metrics" }
+    AssessmentCreated:
+      type: object
+      required: [ok, code, overall_status, combined_score]
+      properties:
+        ok: { type: boolean, const: true }
+        code: { type: string }
+        overall_status: { $ref: "#/components/schemas/Status" }
+        combined_score: { type: integer }
+    AssessmentDetail:
+      type: object
+      properties:
+        id: { type: integer }
+        code: { type: string }
+        patient_id: { type: integer }
+        patient_name: { type: string }
+        age: { type: [integer, "null"] }
+        occupation: { type: [string, "null"] }
+        symptom_area: { type: [string, "null"] }
+        symptom_areas: { type: [array, "null"], items: { type: string } }
+        symptom_types: { type: [array, "null"], items: { type: string } }
+        pain_level: { type: [string, "null"] }
+        symptom_frequency: { type: [string, "null"] }
+        sitting_hours: { type: [number, "null"] }
+        recommendations: { type: [array, "null"], items: { type: string } }
+        questionnaire_score: { type: [integer, "null"] }
+        front_score: { type: [integer, "null"] }
+        side_score: { type: [integer, "null"] }
+        combined_score: { type: [integer, "null"] }
+        front_status: { type: string }
+        side_status: { type: string }
+        overall_status: { type: string }
+        front_metrics: { type: [object, "null"] }
+        side_metrics: { type: [object, "null"] }
+        front_image: { type: [string, "null"] }
+        side_image: { type: [string, "null"] }
+        front_image_url: { type: [string, "null"] }
+        side_image_url: { type: [string, "null"] }
+        created_at: { type: string }
